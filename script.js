@@ -433,7 +433,163 @@ document.addEventListener('DOMContentLoaded', () => {
     cardObserver.observe(card);
   });
 
+  // ============================================
+  // WEB PROJECTS - Lightbox & dot indicators
+  // ============================================
+
+  // Screenshot map: project-id → [img-src, caption][]
+  const projectScreenshots = {
+    absensi: [
+      { src: 'screenshots/absensi-dashboard.png', caption: 'Sistem Absensi Siswa — Dashboard Statistik Kehadiran | SMP GIKI 2 Surabaya' },
+      { src: 'screenshots/absensi-login.png',     caption: 'Sistem Absensi Siswa — Halaman Login | SMP GIKI 2 Surabaya' },
+    ],
+    maju: [
+      { src: 'screenshots/maju-sejahtera.png', caption: 'Website PT Maju Sejahtera — Landing Page' },
+    ],
+    toraja: [
+      { src: 'screenshots/explore-toraja-home.png',   caption: 'Explore Toraja — Beranda Platform Wisata' },
+      { src: 'screenshots/explore-toraja-detail.png', caption: 'Explore Toraja — Detail Destinasi & Pemesanan Tiket' },
+    ],
+  };
+
+  const lightbox      = document.getElementById('lightbox');
+  const lightboxImg   = document.getElementById('lightboxImg');
+  const lightboxCap   = document.getElementById('lightboxCaption');
+  const lightboxClose = document.getElementById('lightboxClose');
+  const lightboxPrev  = document.getElementById('lightboxPrev');
+  const lightboxNext  = document.getElementById('lightboxNext');
+
+  let currentProject = null;
+  let currentIdx     = 0;
+
+  function openLightbox(projectKey, idx = 0) {
+    const shots = projectScreenshots[projectKey];
+    if (!shots) return;
+    currentProject = projectKey;
+    currentIdx     = idx;
+    showLightboxSlide();
+    lightbox.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    lightboxClose.focus();
+  }
+
+  function showLightboxSlide() {
+    const shots = projectScreenshots[currentProject];
+    if (!shots) return;
+    const shot = shots[currentIdx];
+    lightboxImg.src    = shot.src;
+    lightboxImg.alt    = shot.caption;
+    lightboxCap.textContent = shot.caption;
+
+    // Trigger re-animation
+    lightboxImg.style.animation = 'none';
+    requestAnimationFrame(() => {
+      lightboxImg.style.animation = '';
+    });
+
+    lightboxPrev.disabled = (currentIdx === 0);
+    lightboxNext.disabled = (currentIdx === shots.length - 1);
+
+    // Sync dots for the current project card
+    document.querySelectorAll(`.screen-dot[data-project="${currentProject}"]`).forEach((dot, i) => {
+      dot.classList.toggle('active', i === currentIdx);
+    });
+  }
+
+  function closeLightbox() {
+    lightbox.style.display = 'none';
+    document.body.style.overflow = '';
+  }
+
+  // Preview buttons open lightbox
+  document.querySelectorAll('.preview-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openLightbox(btn.getAttribute('data-project'), 0);
+    });
+  });
+
+  // Clicking the preview area also opens lightbox
+  document.querySelectorAll('.web-project-preview').forEach(preview => {
+    preview.addEventListener('click', (e) => {
+      if (!e.target.closest('.preview-btn') && !e.target.closest('.screen-dot')) {
+        const card    = preview.closest('.web-project-card');
+        const dotArea = preview.querySelector('.screen-dot.active');
+        const project = dotArea ? dotArea.getAttribute('data-project') : null;
+        const idx     = dotArea ? parseInt(dotArea.getAttribute('data-idx')) : 0;
+        if (project) openLightbox(project, idx);
+      }
+    });
+  });
+
+  // Dot indicator — switch preview thumbnail + sync lightbox
+  document.querySelectorAll('.screen-dot').forEach(dot => {
+    dot.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const project = dot.getAttribute('data-project');
+      const idx     = parseInt(dot.getAttribute('data-idx'));
+      const shots   = projectScreenshots[project];
+      if (!shots) return;
+
+      // Update card thumbnail
+      const card  = dot.closest('.web-project-card');
+      const img   = card ? card.querySelector('.web-project-img') : null;
+      if (img) img.src = shots[idx].src;
+
+      // Update dot active state
+      document.querySelectorAll(`.screen-dot[data-project="${project}"]`).forEach((d, i) => {
+        d.classList.toggle('active', i === idx);
+      });
+
+      // Update lightbox if open
+      if (lightbox.style.display !== 'none' && currentProject === project) {
+        currentIdx = idx;
+        showLightboxSlide();
+      }
+    });
+  });
+
+  // Lightbox controls
+  if (lightboxClose) lightboxClose.addEventListener('click', closeLightbox);
+  if (lightboxPrev)  lightboxPrev.addEventListener('click', () => { currentIdx--; showLightboxSlide(); });
+  if (lightboxNext)  lightboxNext.addEventListener('click', () => { currentIdx++; showLightboxSlide(); });
+
+  // Click backdrop to close
+  if (lightbox) {
+    lightbox.addEventListener('click', (e) => {
+      if (e.target === lightbox) closeLightbox();
+    });
+  }
+
+  // Escape key closes lightbox
+  document.addEventListener('keydown', (e) => {
+    if (!lightbox || lightbox.style.display === 'none') return;
+    if (e.key === 'Escape') closeLightbox();
+    if (e.key === 'ArrowLeft'  && !lightboxPrev.disabled) { currentIdx--; showLightboxSlide(); }
+    if (e.key === 'ArrowRight' && !lightboxNext.disabled) { currentIdx++; showLightboxSlide(); }
+  });
+
+  // Scroll reveal for web project cards (staggered)
+  document.querySelectorAll('.web-project-card').forEach((card, i) => {
+    card.style.opacity   = '0';
+    card.style.transform = 'translateY(30px)';
+    card.style.transition = `opacity 0.6s ease ${i * 0.15}s, transform 0.6s ease ${i * 0.15}s`;
+
+    const wpObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.style.opacity   = '1';
+          entry.target.style.transform = 'translateY(0)';
+          wpObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.15 });
+
+    wpObserver.observe(card);
+  });
+
   console.log('%c🚀 Portfolio by Hikmah Khaliq Abdillah Putra', 'color: #a855f7; font-size: 14px; font-weight: bold;');
   console.log('%c💻 Teknologi Informasi - Universitas Telkom Surabaya', 'color: #22d3ee; font-size: 12px;');
 });
+
 
